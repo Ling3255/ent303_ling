@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import Correctness from "./pages/Correctness.jsx";
 import NewCheck from "./pages/NewCheck.jsx";
 import Report from "./pages/Report.jsx";
 import PrintReport from "./pages/PrintReport.jsx";
@@ -67,7 +68,7 @@ function AppRoutes() {
                   <NavLink to="/" end>
                     {t("nav.new")}
                   </NavLink>
-                  {user && <NavLink to="/history">{t("nav.history")}</NavLink>}
+                  <NavLink to="/correctness">{lang === "zh" ? "正确性检测" : "Correctness check"}</NavLink>{user && <NavLink to="/history">{t("nav.history")}</NavLink>}
                 </nav>
                 <div className="topbar-right">
                   <LangToggle />
@@ -79,10 +80,10 @@ function AppRoutes() {
               <Routes>
                 <Route path="/" element={<NewCheck />} />
                 <Route path="/checks/:id" element={<Report />} />
-                <Route path="/history" element={<History />} />
+                <Route path="/correctness" element={<Correctness />} /><Route path="/history" element={<History />} />
               </Routes>
             </main>
-            <footer className="footer">{t("footer")}</footer>
+            <footer className="footer">{pathname === "/correctness" ? "CiteCheck · " + (lang === "zh" ? "所有提示均需人工复核" : "Review all flags manually") : t("footer")}</footer>
           </div>
         }
       />

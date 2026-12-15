@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "test": "node --test src/inspect.test.js", "build": "npm test && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

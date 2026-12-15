@@ -6,8 +6,8 @@ const LANG_KEY = "citecheck_lang";
 
 const dict = {
   zh: {
-    "app.title": "CiteCheck · 逐句核对引用",
-    "nav.new": "新的检查",
+    "app.title": "CiteCheck · 学术内容核查",
+    "nav.new": "引用核查",
     "nav.history": "我的记录",
     "nav.login": "学校邮箱登录",
     "nav.loginShort": "登录",
@@ -137,7 +137,7 @@ const dict = {
     "rep.retry": "返回重新检查",
     "rep.title": "检查报告",
     "rep.meta": "{time} · 检查 {n} 句 · 对照 {p} 篇论文 · 用时 {s} 秒",
-    "rep.new": "新的检查",
+    "rep.new": "引用核查",
     "rep.export": "导出证据单",
     "rep.rulesMode": "本次为规则模式（未调用大模型），请重点核对原文。",
     "rep.text": "原文字",
@@ -237,8 +237,8 @@ const dict = {
     "login.change": "换个邮箱",
   },
   en: {
-    "app.title": "CiteCheck · Sentence-level citation checking",
-    "nav.new": "New check",
+    "app.title": "CiteCheck · Academic writing checks",
+    "nav.new": "Citation check",
     "nav.history": "My checks",
     "nav.login": "Log in with university email",
     "nav.loginShort": "Log in",
@@ -368,7 +368,7 @@ const dict = {
     "rep.retry": "Back to start a new check",
     "rep.title": "Check report",
     "rep.meta": "{time} · {n} sentence(s) checked · {p} paper(s) · {s} s",
-    "rep.new": "New check",
+    "rep.new": "Citation check",
     "rep.export": "Export evidence sheet",
     "rep.rulesMode": "This report used rule mode (no LLM); please check the original carefully.",
     "rep.text": "Your text",
