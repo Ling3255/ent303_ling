@@ -63,4 +63,6 @@ export const api = {
   createCheck: (payload) => request("/api/checks", json("POST", payload)),
   check: (id) => request(`/api/checks/${id}`),
   feedback: (id, payload) => request(`/api/checks/${id}/feedback`, json("POST", payload)),
+  createCorrectness: (form) => request("/api/correctness", { method: "POST", body: form }),
+  correctness: (id) => request(`/api/correctness/${id}`),
 };
