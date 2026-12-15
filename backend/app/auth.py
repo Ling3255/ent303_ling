@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .i18n import L
-from .db import Check, LoginCode, User, UserSession, get_session, utcnow
+from .db import Check, CorrectnessCheck, LoginCode, User, UserSession, get_session, utcnow
 
 log = logging.getLogger(__name__)
 CODE_MINUTES = 10
@@ -130,9 +130,13 @@ def _month_start() -> datetime:
 
 
 def used_this_month(session: Session, user: User) -> int:
-    return session.scalar(
-        select(func.count()).select_from(Check).where(Check.user_id == user.id, Check.created_at >= _month_start())
-    ) or 0
+    since = _month_start()
+    total = 0
+    for model in (Check, CorrectnessCheck):  # 两个功能共用每月次数
+        total += session.scalar(
+            select(func.count()).select_from(model).where(model.user_id == user.id, model.created_at >= since)
+        ) or 0
+    return total
 
 
 def user_info(session: Session, user: User) -> dict:
