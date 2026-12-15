@@ -118,6 +118,31 @@ class Check(Base):
     duration_s: Mapped[Optional[float]] = mapped_column(Float)
 
 
+class CorrectnessCheck(Base):
+    """正确性检测，和引用核查分开存。上传的 PDF 和图片不落盘，只保存抽出的文字和检测报告。"""
+
+    __tablename__ = "correctness_checks"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id"), index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    # text / pdf
+    source: Mapped[str] = mapped_column(String(10), default="text")
+    filename: Mapped[Optional[str]] = mapped_column(String(255))
+    # 每页在 text 中的起始位置，用来标页码
+    page_offsets: Mapped[list] = mapped_column(JSON, default=list)
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+    n_images: Mapped[int] = mapped_column(Integer, default=0)
+    # queued / running / done / failed
+    status: Mapped[str] = mapped_column(String(20), default="queued")
+    stage: Mapped[Optional[str]] = mapped_column(String(40))
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    report: Mapped[Optional[dict]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    duration_s: Mapped[Optional[float]] = mapped_column(Float)
+
+
 class Feedback(Base):
     __tablename__ = "feedback"
 
