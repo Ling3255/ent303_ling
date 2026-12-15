@@ -8,3 +8,5 @@ pydantic==2.10.4
 pyyaml==6.0.2
 rapidfuzz==3.11.0
 pypdf==5.1.0
+scipy==1.14.1
+pillow==11.0.0

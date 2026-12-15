@@ -4,6 +4,9 @@ import NewCheck from "./pages/NewCheck.jsx";
 import Report from "./pages/Report.jsx";
 import PrintReport from "./pages/PrintReport.jsx";
 import History from "./pages/History.jsx";
+import CorrectnessCheck from "./pages/CorrectnessCheck.jsx";
+import CorrectnessReport from "./pages/CorrectnessReport.jsx";
+import ModuleTabs from "./components/ModuleTabs.jsx";
 import { AuthProvider, useAuth } from "./auth.jsx";
 import { LangToggle, useI18n } from "./i18n.jsx";
 
@@ -65,7 +68,12 @@ function AppRoutes() {
                 </Link>
                 <nav className="nav">
                   <NavLink to="/" end>
-                    {t("nav.new")}
+                    <span className="label-long">{t("nav.cite")}</span>
+                    <span className="label-short">{t("nav.citeShort")}</span>
+                  </NavLink>
+                  <NavLink to="/correctness">
+                    <span className="label-long">{t("nav.correct")}</span>
+                    <span className="label-short">{t("nav.correctShort")}</span>
                   </NavLink>
                   {user && <NavLink to="/history">{t("nav.history")}</NavLink>}
                 </nav>
@@ -76,8 +84,11 @@ function AppRoutes() {
               </div>
             </header>
             <main>
+              {(pathname === "/" || pathname === "/correctness") && <ModuleTabs />}
               <Routes>
                 <Route path="/" element={<NewCheck />} />
+                <Route path="/correctness" element={<CorrectnessCheck />} />
+                <Route path="/correctness/:id" element={<CorrectnessReport />} />
                 <Route path="/checks/:id" element={<Report />} />
                 <Route path="/history" element={<History />} />
               </Routes>

@@ -1,6 +1,8 @@
 # CiteCheck
 
-帮研究生在交综述、开组会、写开题之前，逐句核对 AI 或自己写的文字是否被所引论文支持，以及文中比较的结果是否在相同条件下测得。
+两个功能：**引用核查**和**正确性检测**（见下文）。
+
+引用核查帮研究生在交综述、开组会、写开题之前，逐句核对 AI 或自己写的文字是否被所引论文支持，以及文中比较的结果是否在相同条件下测得。
 
 第一版是网页：贴一段文字（≤ 1,500 字），附上最多 5 篇论文（PDF / DOI / arXiv 编号），得到逐句的三层检查报告：
 
@@ -108,6 +110,37 @@ python -m eval.run_eval sources eval/data/sources_sample.jsonl                  
 ```
 
 `eval/run_eval.py` 开头写了标注文件格式。把 30 条人工标注放进 `eval/data/extraction.jsonl` 后，CI 里同样的命令会在字段正确率 < 85% 或编造率 ≥ 5% 时失败。
+
+## 第二个功能：正确性检测
+
+和引用核查分开，入口在首页顶部和导航栏（`/correctness`）。不对照所引论文，只看文章本身有没有写错。
+可以贴文字（≤ 30,000 字），也可以上传论文 PDF；实验图片可选，最多 10 张。
+
+| 类别 | 检查什么 | 怎么做 | 需要大模型 |
+| --- | --- | --- | --- |
+| 统计与计算 | t / F / r / χ² / z 检验的 p 值算得对不对；“45/120（37.5%）”这类百分比 | 用 scipy 按统计量和自由度重算 p 值，考虑四舍五入；p 值对不上记为“需要核对”，显著性结论相反记为“严重” | 否 |
+| 数据一致性 | 同一个数字在摘要、正文、表格里写得不一样 | 大模型找问题，只采信能在原文里逐字找到的引文 | 是 |
+| 事实与逻辑 | 有把握的事实错误、前后矛盾、结论和数据不符 | 同上，置信度低于 0.6 的不报告 | 是 |
+| 引用状态 | 文中的 DOI 是否存在，是否被撤稿、发表关注声明或更正 | Crossref（含 Retraction Watch 数据）的 `updated-by` 字段，加上 OpenAlex 的 `is_retracted` | 否 |
+| 图片检测 | 是否疑似 AI 生成；是否重复使用（含镜像、旋转后再用） | 读元数据里生成工具的痕迹（PNG 生成参数、IPTC `trainedAlgorithmicMedia` 等）；dHash 两两比较 | 否 |
+
+- 代码在 `backend/app/correctness/`：`stats.py`、`llm_review.py`、`references.py`、`images.py`，由 `runner.py` 串起来。
+  四项检查互不依赖，一项失败不影响其他项；没配大模型时报告里会写明哪两项没有检查。
+- 上传的 PDF 和图片只在内存里处理，不落盘；数据库只保存抽出的文字和报告，报告里只留图片缩略图。
+- AI 生成图片的模型检测是可选的：设置 `AI_IMAGE_MODEL`（Hugging Face 图片分类模型名）并另装 `transformers` 和 `torch` 后才运行。
+  公开测评显示现有开源检测模型在真实图片上经常接近随机猜测，所以结果只作线索，元数据痕迹才算强信号。
+- 两个功能共用每月免费次数。测试：`backend/tests/test_correctness.py`。
+
+### 参考的开源项目
+
+| 方向 | 项目 | 和我们的关系 |
+| --- | --- | --- |
+| 统计检验重算 | [statcheck](https://github.com/MicheleNuijten/statcheck)（R） | 判定口径参考它：考虑统计量的四舍五入，区分“不一致”和“结论相反” |
+| 引用是否编造 | [refchecker](https://github.com/markrussinovich/refchecker)、[citation-hallucination-checker](https://github.com/amanatarslan270-cyber/citation-hallucination-checker) | 和引用核查第 ① 层重叠（查 Crossref / OpenAlex / DBLP）；它们只查文献是否存在，不核对内容是否被支持 |
+| 撤稿检查 | [citeguard](https://github.com/wedo911/citeguard)、[Retraction-Radar](https://github.com/HelenoPaiva/Retraction-Radar) | 采用同样的数据源：Crossref `updated-by` + OpenAlex |
+| 论断核查 | [SciFact](https://github.com/allenai/scifact) 及其衍生项目 | 只在固定语料库上判断支持 / 反驳；我们针对用户自己引用的论文，并多了条件可比检查 |
+| 图片重复 | [SciForensics](https://github.com/Ayush-Singh-as/SciForensics)、[Image-Duplicate-Detector](https://github.com/Kukumo898/Image-Duplicate-Detector-for-research-paper) | 同样做重复 / 翻转检测；我们先用轻量的 dHash，局部拷贝检测留到下一版 |
+| AI 生成图片 | [AIDE](https://github.com/shilinyan99/AIDE)、[ai-image-detector](https://github.com/lynote-ai/ai-image-detector) | 可以接到 `AI_IMAGE_MODEL` 上；作者自己的测评也说明泛化很难，所以只作参考 |
 
 ## 已实现 / 未实现
 

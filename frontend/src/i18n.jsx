@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { extra } from "./i18n-extra.js";
 
 // 界面语言：中文 / 英文。选择保存在浏览器里。
 // 后端返回的文字是 {zh, en}，用 tx() 取当前语言；界面上的固定文字用 t("key")。
@@ -6,7 +7,7 @@ const LANG_KEY = "citecheck_lang";
 
 const dict = {
   zh: {
-    "app.title": "CiteCheck · 逐句核对引用",
+    "app.title": "CiteCheck · 引用核查与正确性检测",
     "nav.new": "新的检查",
     "nav.history": "我的记录",
     "nav.login": "学校邮箱登录",
@@ -237,7 +238,7 @@ const dict = {
     "login.change": "换个邮箱",
   },
   en: {
-    "app.title": "CiteCheck · Sentence-level citation checking",
+    "app.title": "CiteCheck · Citation and correctness checks",
     "nav.new": "New check",
     "nav.history": "My checks",
     "nav.login": "Log in with university email",
@@ -480,7 +481,7 @@ let currentLang = initialLang();
 export const getLang = () => currentLang;
 
 export function translate(lang, key, params) {
-  let s = dict[lang]?.[key] ?? dict.zh[key] ?? key;
+  let s = dict[lang]?.[key] ?? extra[lang]?.[key] ?? dict.zh[key] ?? extra.zh[key] ?? key;
   if (params) for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v ?? "");
   return s;
 }

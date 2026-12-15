@@ -41,6 +41,13 @@ class Settings:
     max_text_chars: int = 1500
     max_papers: int = 5
 
+    # 正确性检测：粘贴文字的上限；PDF 超过上限时只检查前面这么多字
+    max_correctness_chars: int = 30000
+    max_images: int = 10
+    max_image_bytes: int = 10 * 1024 * 1024
+    # 可选：AI 生成图片检测模型（Hugging Face 图片分类模型名，需另装 transformers），留空不运行
+    ai_image_model: str = field(default_factory=lambda: os.getenv("AI_IMAGE_MODEL", ""))
+
     # 外网开关：测试时关闭，所有学术接口返回“查询失败”
     network_enabled: bool = field(default_factory=lambda: _bool("NETWORK_ENABLED", True))
 

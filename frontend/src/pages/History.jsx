@@ -39,6 +39,7 @@ export default function History() {
           <thead>
             <tr>
               <th>{t("hist.time")}</th>
+              <th>{t("hist.kind")}</th>
               <th>{t("hist.text")}</th>
               <th>{t("hist.result")}</th>
             </tr>
@@ -48,10 +49,20 @@ export default function History() {
               <tr key={r.id}>
                 <td>{new Date(r.created_at).toLocaleString(locale)}</td>
                 <td>
-                  <Link to={`/checks/${r.id}`}>{r.preview}…</Link>
+                  <span className={`tag ${r.kind === "correctness" ? "blue" : ""}`}>
+                    {t(r.kind === "correctness" ? "nav.correct" : "nav.cite")}
+                  </span>
                 </td>
                 <td>
-                  {r.summary ? (
+                  <Link to={r.kind === "correctness" ? `/correctness/${r.id}` : `/checks/${r.id}`}>{r.preview}…</Link>
+                </td>
+                <td>
+                  {r.summary && r.kind === "correctness" ? (
+                    <>
+                      <span className="dot red" /> {r.summary.high} <span className="dot yellow" /> {r.summary.medium}{" "}
+                      <span className="dot blue" /> {r.summary.low}
+                    </>
+                  ) : r.summary ? (
                     <>
                       <span className="dot red" /> {r.summary.red} <span className="dot yellow" /> {r.summary.yellow}{" "}
                       <span className="dot green" /> {r.summary.green}
