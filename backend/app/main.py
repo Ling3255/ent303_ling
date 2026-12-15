@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 
 from . import auth, services
 from .config import settings
-from .db import Check, Feedback, Paper, User, get_session, init_db
+from .correctness import runner as correctness
+from .correctness.pdftext import pdf_text
+from .db import Check, CorrectnessCheck, Feedback, Paper, User, get_session, init_db
 from .i18n import L
 from .pipeline.legacy import upgrade_report
 from .pipeline.runner import paper_summary, run_check, stage_list
@@ -97,6 +99,8 @@ def health():
         "auth": {"required": settings.auth_required, "domains": settings.allowed_email_domains,
                  "monthly_quota": settings.monthly_quota},
         "stages": stage_list(),
+        "correctness": {"max_chars": settings.max_correctness_chars, "max_images": settings.max_images,
+                        "image_model": settings.ai_image_model or None},
     }
 
 
@@ -128,8 +132,14 @@ def my_checks(user: Optional[User] = Depends(auth.current_user), session: Sessio
     if not user:
         raise HTTPException(401, L("未登录。", "Not logged in."))
     rows = session.scalars(select(Check).where(Check.user_id == user.id).order_by(Check.created_at.desc()).limit(50)).all()
-    return [{"id": c.id, "status": c.status, "created_at": c.created_at.isoformat(), "preview": c.text[:80],
-             "summary": (c.report or {}).get("summary")} for c in rows]
+    items = [{"id": c.id, "kind": "cite", "status": c.status, "created_at": c.created_at.isoformat(), "preview": c.text[:80],
+              "summary": (c.report or {}).get("summary")} for c in rows]
+    extra = session.scalars(select(CorrectnessCheck).where(CorrectnessCheck.user_id == user.id)
+                            .order_by(CorrectnessCheck.created_at.desc()).limit(50)).all()
+    items += [{"id": c.id, "kind": "correctness", "status": c.status, "created_at": c.created_at.isoformat(),
+               "preview": c.filename or c.text[:80], "summary": (c.report or {}).get("summary")} for c in extra]
+    items.sort(key=lambda r: r["created_at"], reverse=True)
+    return items[:50]
 
 
 @app.post("/api/split")
@@ -229,3 +239,74 @@ def add_feedback(check_id: str, body: FeedbackIn, session: Session = Depends(get
     session.add(fb)
     session.commit()
     return {"ok": True, "id": fb.id}
+
+
+# ---------------- 正确性检测 ----------------
+@app.post("/api/correctness")
+async def create_correctness(text: str = Form(""), pdf: Optional[UploadFile] = File(None),
+                             images: Optional[list[UploadFile]] = File(None),
+                             session: Session = Depends(get_session),
+                             user: Optional[User] = Depends(auth.current_user)):
+    auth.require_quota(session, user)
+    limit = settings.max_correctness_chars
+    source, filename, offsets, truncated, pdf_bytes = "text", None, [], False, None
+    if pdf is not None and pdf.filename:
+        pdf_bytes = await pdf.read()
+        if len(pdf_bytes) > MAX_PDF_BYTES:
+            raise HTTPException(400, L("PDF 不能超过 40 MB。", "PDF must be smaller than 40 MB."))
+        if not pdf_bytes.startswith(b"%PDF"):
+            raise HTTPException(400, L("上传的文件不是 PDF。", "The uploaded file is not a PDF."))
+        try:
+            body, offsets = pdf_text(pdf_bytes)
+        except Exception:
+            raise HTTPException(400, L("PDF 无法读取，可能已损坏或加密。", "The PDF cannot be read; it may be damaged or encrypted."))
+        if not body.strip():
+            raise HTTPException(400, L("PDF 中没有可读取的文字（可能是扫描件）。", "The PDF contains no readable text (possibly a scan)."))
+        source, filename = "pdf", pdf.filename[:255]
+        if len(body) > limit:
+            body, truncated = body[:limit], True
+    else:
+        body = text.strip()
+        if len(body) > limit:
+            raise HTTPException(400, L(f"文字最多 {limit} 字，当前 {len(body)} 字；更长的文章请上传 PDF。",
+                                      f"Text is limited to {limit} characters (currently {len(body)}); upload a PDF for longer papers."))
+
+    uploads = [f for f in (images or []) if f is not None and f.filename]
+    if len(uploads) > settings.max_images:
+        raise HTTPException(400, L(f"每次最多 {settings.max_images} 张图片。", f"At most {settings.max_images} images per check."))
+    image_items = []
+    for f in uploads:
+        data = await f.read()
+        if len(data) > settings.max_image_bytes:
+            raise HTTPException(400, L(f"图片 {f.filename} 超过 10 MB。", f"Image {f.filename} is larger than 10 MB."))
+        image_items.append({"name": f.filename[:120], "data": data, "source": L("上传的图片", "Uploaded image")})
+    if not body and not image_items:
+        raise HTTPException(400, L("请粘贴文字、上传 PDF，或至少上传一张图片。", "Paste some text, upload a PDF, or add at least one image."))
+
+    check = CorrectnessCheck(text=body, source=source, filename=filename, page_offsets=offsets, truncated=truncated,
+                             n_images=len(image_items), status="queued", user_id=user.id if user else None)
+    session.add(check)
+    session.commit()
+    check_executor.submit(correctness.run_correctness, check.id, image_items, pdf_bytes)
+    return {"id": check.id}
+
+
+@app.get("/api/correctness/{check_id}")
+def get_correctness(check_id: str, session: Session = Depends(get_session)):
+    check = session.get(CorrectnessCheck, check_id)
+    if not check:
+        raise HTTPException(404, L("找不到这次检测。", "Check not found."))
+    return {
+        "id": check.id,
+        "status": check.status,
+        "stage": check.stage,
+        "stages": correctness.stage_list(),
+        "error": check.error,
+        "text": check.text,
+        "source": check.source,
+        "filename": check.filename,
+        "truncated": check.truncated,
+        "created_at": check.created_at.isoformat() if check.created_at else None,
+        "duration_s": check.duration_s,
+        "report": check.report,
+    }
